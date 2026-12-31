@@ -19,7 +19,7 @@ import streamlit as st
 
 # ---------------------------------------------------------------- اللغات
 LANGS = {
-    "ar": {"name": "العربية", "platform": "منصة التعلم والدعوة",
+    "ar": {"lang_name": "العربية", "platform": "منصة التعلم والدعوة",
            "assoc": "جمعية التعلم الإلكتروني وجمعية الدعوة والتعليم للغات الأفريقية",
            "login": "تسجيل الدخول", "logout": "خروج", "back": "رجوع", "home": "الرئيسية",
            "admin": "مدير", "teacher": "معلم", "student": "طالب",
@@ -34,8 +34,10 @@ LANGS = {
            "title": "العنوان", "desc": "الوصف / السؤال", "due": "موعد التسليم",
            "submit": "تسليم", "answer": "إجابتك", "score": "الدرجة", "students": "الطلاب",
            "grades": "الدرجات والتسليمات", "welcome": "أهلًا بك", "settings": "الإعدادات",
-           "report":"تقرير الطالب","teacher_report":"تقرير المعلمين","done":"المنجز","total":"الإجمالي","avg_score":"متوسط الدرجات","lessons":"الدروس والمحتوى","attendance":"الحضور", "report":"Student report","teacher_report":"Teacher report","done":"Completed","total":"Total","avg_score":"Average score","lessons":"Lessons & content","attendance":"Attendance", "report":"Rapport de l'étudiant","teacher_report":"Rapport des enseignants","done":"Terminé","total":"Total","avg_score":"Note moyenne","lessons":"Leçons et contenu","attendance":"Présence", "report":"Relatório do aluno","teacher_report":"Relatório dos professores","done":"Concluído","total":"Total","avg_score":"Nota média","lessons":"Aulas e conteúdo","attendance":"Presença", "features": "حسابات مدير ومعلم وطالب، فصول، واجبات، اختبارات مصححة تلقائيًا، حصص زوم، دروس فيديو وأنشطة تفاعلية."},
-    "en": {"name": "English", "platform": "Learning & Da'wah Platform",
+           "report": "تقرير الطالب", "teacher_report": "تقرير المعلمين", "done": "المنجز",
+           "total": "الإجمالي", "avg_score": "متوسط الدرجات", "lessons": "الدروس والمحتوى",
+           "attendance": "الحضور", "features": "حسابات مدير ومعلم وطالب، فصول، واجبات، اختبارات مصححة تلقائيًا، حصص زوم، دروس فيديو وأنشطة تفاعلية."},
+    "en": {"lang_name": "English", "platform": "Learning & Da'wah Platform",
            "assoc": "E-Learning Association & Da'wah and Education for African Languages Association",
            "login": "Log in", "logout": "Log out", "back": "Back", "home": "Home",
            "admin": "Admin", "teacher": "Teacher", "student": "Student",
@@ -50,8 +52,11 @@ LANGS = {
            "title": "Title", "desc": "Description / Question", "due": "Due date",
            "submit": "Submit", "answer": "Your answer", "score": "Score", "students": "Students",
            "grades": "Grades & submissions", "welcome": "Welcome", "settings": "Settings",
+           "report": "Student report", "teacher_report": "Teacher report", "done": "Completed",
+           "total": "Total", "avg_score": "Average score", "lessons": "Lessons & content",
+           "attendance": "Attendance",
            "features": "Admin, teacher and student accounts, classes, assignments, auto-graded quizzes, Zoom classes, video lessons and interactive activities."},
-    "fr": {"name": "Français", "platform": "Plateforme d'Apprentissage et de Da'wah",
+    "fr": {"lang_name": "Français", "platform": "Plateforme d'Apprentissage et de Da'wah",
            "assoc": "Association d'E-Learning et Association de Da'wah et d'Éducation pour les Langues Africaines",
            "login": "Se connecter", "logout": "Déconnexion", "back": "Retour", "home": "Accueil",
            "admin": "Administrateur", "teacher": "Enseignant", "student": "Étudiant",
@@ -66,8 +71,11 @@ LANGS = {
            "title": "Titre", "desc": "Description / Question", "due": "Date limite",
            "submit": "Envoyer", "answer": "Votre réponse", "score": "Note", "students": "Étudiants",
            "grades": "Notes et envois", "welcome": "Bienvenue", "settings": "Paramètres",
+           "report": "Rapport de l'étudiant", "teacher_report": "Rapport des enseignants", "done": "Terminé",
+           "total": "Total", "avg_score": "Note moyenne", "lessons": "Leçons et contenu",
+           "attendance": "Présence",
            "features": "Comptes administrateur, enseignant et étudiant, classes, devoirs, quiz corrigés automatiquement, cours Zoom, vidéos et activités interactives."},
-    "pt": {"name": "Português", "platform": "Plataforma de Aprendizagem e Da'wah",
+    "pt": {"lang_name": "Português", "platform": "Plataforma de Aprendizagem e Da'wah",
            "assoc": "Associação de E-Learning e Associação de Da'wah e Educação para Línguas Africanas",
            "login": "Entrar", "logout": "Sair", "back": "Voltar", "home": "Início",
            "admin": "Administrador", "teacher": "Professor", "student": "Aluno",
@@ -82,6 +90,9 @@ LANGS = {
            "title": "Título", "desc": "Descrição / Pergunta", "due": "Prazo",
            "submit": "Enviar", "answer": "Sua resposta", "score": "Nota", "students": "Alunos",
            "grades": "Notas e envios", "welcome": "Bem-vindo", "settings": "Configurações",
+           "report": "Relatório do aluno", "teacher_report": "Relatório dos professores", "done": "Concluído",
+           "total": "Total", "avg_score": "Nota média", "lessons": "Aulas e conteúdo",
+           "attendance": "Presença",
            "features": "Contas de administrador, professor e aluno, turmas, tarefas, testes corrigidos automaticamente, aulas Zoom, vídeos e atividades interativas."},
 }
 
@@ -512,7 +523,7 @@ def topbar():
     if cols[3].button(w["how"], use_container_width=True, key="nav_how"):
         go("home", section="how")
     lang = cols[4].selectbox("🌐", list(LANGS), index=list(LANGS).index(st.session_state.lang),
-                             format_func=lambda k: LANGS[k]["name"], key="lang_select",
+                             format_func=lambda k: LANGS[k]["lang_name"], key="lang_select_v2",
                              label_visibility="collapsed")
     if lang != st.session_state.lang:
         st.session_state.lang = lang; st.rerun()
@@ -843,6 +854,8 @@ def item_card(item, kind, user):
 def main():
     st.set_page_config(page_title="منصة التعلم والدعوة", page_icon="🎓", layout="wide")
     st.session_state.setdefault("lang", "ar")
+    if st.session_state.lang not in LANGS:
+        st.session_state.lang = "ar"
     st.session_state.setdefault("view", "home")
     st.session_state.setdefault("user", None)
     invite = st.query_params.get("invite", "")
