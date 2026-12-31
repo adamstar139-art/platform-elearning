@@ -297,6 +297,156 @@ def visible_classes(user):
     return query("SELECT c.*, u.name AS teacher_name FROM classes c JOIN users u ON u.id=c.teacher_id "
                  "JOIN enrollments e ON e.class_id=c.id WHERE e.student_id=? ORDER BY c.id DESC", (user["id"],))
 
+
+# ---------------------------------------------------------------- محتوى الموقع
+SITE = {
+ "ar": {"about":"عن المنصة","features_t":"مميزات المنصة","how":"كيف تبدأ؟","doors":"بوابات الدخول",
+  "hero":"منصة تعليمية متكاملة لخدمة طلاب العلم حول العالم",
+  "hero_sub":"فصول افتراضية، واجبات واختبارات، دروس فيديو وأنشطة تفاعلية، بأربع لغات ومن أي جهاز.",
+  "start":"ابدأ التعلم الآن","assoc1":"جمعية التعلم الإلكتروني","assoc2":"جمعية الدعوة والتعليم للغات الأفريقية",
+  "assoc1_d":"إنتاج المحتوى التعليمي الرقمي وتيسير الوصول إلى تعليم نوعي للجميع.",
+  "assoc2_d":"تعليم العلوم الشرعية واللغة العربية للناطقين باللغات الأفريقية وغيرها.",
+  "feats":[("🏫","فصول افتراضية","فصول منظمة لكل معلم وطلابه مع رابط دعوة سهل."),
+           ("📝","واجبات واختبارات","تسليم الواجبات واختبارات مصححة تلقائيًا مع الدرجات."),
+           ("🎥","حصص مباشرة","دخول حصص الزوم وتسجيل الحضور من داخل المنصة."),
+           ("▶️","دروس فيديو","دروس مرئية يشاهدها الطالب في أي وقت ومن أي جهاز."),
+           ("🧩","أنشطة تفاعلية","بطاقات وأنشطة تفاعلية تثبت المعلومة بطريقة ممتعة."),
+           ("🌐","أربع لغات","العربية والإنجليزية والفرنسية والبرتغالية لخدمة طلاب أفريقيا والعالم.")],
+  "steps":[("١","سجل حسابك","الطالب يسجل من رابط دعوة معلمه بالاسم والجوال والجنسية فقط."),
+           ("٢","ادخل فصلك","ينضم الطالب تلقائيًا إلى فصل معلمه ويظهر له كل المحتوى."),
+           ("٣","تعلم وتابع","احضر الحصص، شاهد الدروس، سلم الواجبات وتابع درجاتك.")],
+  "door_student":"بوابة الطالب","door_teacher":"بوابة المعلم","door_admin":"بوابة المدير",
+  "door_student_d":"دخول الطالب إلى فصوله وواجباته واختباراته ودروسه.",
+  "door_teacher_d":"إدارة الفصول والواجبات والاختبارات والحصص والدرجات.",
+  "door_admin_d":"إدارة المعلمين والفصول والإشراف الكامل على المنصة.",
+  "footer":"منصة التعلم والدعوة — جمعية التعلم الإلكتروني وجمعية الدعوة والتعليم للغات الأفريقية",
+  "role_login":"تسجيل دخول","new_student":"طالب جديد؟ سجل من رابط دعوة معلمك"},
+ "en": {"about":"About","features_t":"Platform features","how":"How to start?","doors":"Login portals",
+  "hero":"A complete learning platform serving students of knowledge worldwide",
+  "hero_sub":"Virtual classes, assignments and quizzes, video lessons and interactive activities, in four languages on any device.",
+  "start":"Start learning now","assoc1":"E-Learning Association","assoc2":"Da'wah and Education for African Languages Association",
+  "assoc1_d":"Producing digital learning content and making quality education accessible to all.",
+  "assoc2_d":"Teaching Islamic sciences and Arabic to speakers of African and other languages.",
+  "feats":[("🏫","Virtual classes","Organised classes for every teacher and students with an easy invite link."),
+           ("📝","Assignments & quizzes","Submit assignments and auto-graded quizzes with scores."),
+           ("🎥","Live classes","Join Zoom classes and record attendance inside the platform."),
+           ("▶️","Video lessons","Video lessons students can watch anytime on any device."),
+           ("🧩","Interactive activities","Flashcards and activities that make learning enjoyable."),
+           ("🌐","Four languages","Arabic, English, French and Portuguese for students in Africa and worldwide.")],
+  "steps":[("1","Register","Students register from their teacher's invite link with name, mobile and nationality only."),
+           ("2","Join your class","Students join their teacher's class automatically and see all content."),
+           ("3","Learn & follow","Attend classes, watch lessons, submit work and follow your grades.")],
+  "door_student":"Student portal","door_teacher":"Teacher portal","door_admin":"Admin portal",
+  "door_student_d":"Student access to classes, assignments, quizzes and lessons.",
+  "door_teacher_d":"Manage classes, assignments, quizzes, live classes and grades.",
+  "door_admin_d":"Manage teachers and classes and supervise the whole platform.",
+  "footer":"Learning & Da'wah Platform — E-Learning Association & Da'wah and Education for African Languages Association",
+  "role_login":"Log in as","new_student":"New student? Register from your teacher's invite link"},
+ "fr": {"about":"À propos","features_t":"Fonctionnalités","how":"Comment commencer ?","doors":"Portails de connexion",
+  "hero":"Une plateforme d'apprentissage complète au service des étudiants du monde entier",
+  "hero_sub":"Classes virtuelles, devoirs et quiz, leçons vidéo et activités interactives, en quatre langues sur tout appareil.",
+  "start":"Commencer maintenant","assoc1":"Association d'E-Learning","assoc2":"Association de Da'wah et d'Éducation pour les Langues Africaines",
+  "assoc1_d":"Produire du contenu éducatif numérique et rendre une éducation de qualité accessible à tous.",
+  "assoc2_d":"Enseigner les sciences islamiques et l'arabe aux locuteurs des langues africaines et autres.",
+  "feats":[("🏫","Classes virtuelles","Des classes organisées pour chaque enseignant avec un lien d'invitation facile."),
+           ("📝","Devoirs et quiz","Envoi des devoirs et quiz corrigés automatiquement avec notes."),
+           ("🎥","Cours en direct","Rejoindre les cours Zoom et enregistrer la présence."),
+           ("▶️","Leçons vidéo","Des vidéos à regarder à tout moment sur tout appareil."),
+           ("🧩","Activités interactives","Cartes et activités qui rendent l'apprentissage agréable."),
+           ("🌐","Quatre langues","Arabe, anglais, français et portugais pour l'Afrique et le monde.")],
+  "steps":[("1","Inscrivez-vous","L'étudiant s'inscrit via le lien de son enseignant : nom, mobile, nationalité."),
+           ("2","Rejoignez votre classe","L'étudiant rejoint automatiquement la classe de son enseignant."),
+           ("3","Apprenez et suivez","Cours, leçons, devoirs et suivi des notes.")],
+  "door_student":"Portail étudiant","door_teacher":"Portail enseignant","door_admin":"Portail administrateur",
+  "door_student_d":"Accès étudiant aux classes, devoirs, quiz et leçons.",
+  "door_teacher_d":"Gérer classes, devoirs, quiz, cours en direct et notes.",
+  "door_admin_d":"Gérer enseignants et classes et superviser la plateforme.",
+  "footer":"Plateforme d'Apprentissage et de Da'wah",
+  "role_login":"Se connecter comme","new_student":"Nouvel étudiant ? Inscrivez-vous via le lien de votre enseignant"},
+ "pt": {"about":"Sobre","features_t":"Recursos da plataforma","how":"Como começar?","doors":"Portais de acesso",
+  "hero":"Uma plataforma completa de aprendizagem para estudantes em todo o mundo",
+  "hero_sub":"Turmas virtuais, tarefas e testes, aulas em vídeo e atividades interativas, em quatro idiomas em qualquer dispositivo.",
+  "start":"Começar agora","assoc1":"Associação de E-Learning","assoc2":"Associação de Da'wah e Educação para Línguas Africanas",
+  "assoc1_d":"Produzir conteúdo educacional digital e tornar a educação de qualidade acessível a todos.",
+  "assoc2_d":"Ensinar ciências islâmicas e árabe a falantes de línguas africanas e outras.",
+  "feats":[("🏫","Turmas virtuais","Turmas organizadas para cada professor com link de convite fácil."),
+           ("📝","Tarefas e testes","Envio de tarefas e testes corrigidos automaticamente com notas."),
+           ("🎥","Aulas ao vivo","Entrar nas aulas Zoom e registrar presença."),
+           ("▶️","Aulas em vídeo","Vídeos para assistir a qualquer hora em qualquer dispositivo."),
+           ("🧩","Atividades interativas","Cartões e atividades que tornam a aprendizagem agradável."),
+           ("🌐","Quatro idiomas","Árabe, inglês, francês e português para a África e o mundo.")],
+  "steps":[("1","Registre-se","O aluno se registra pelo link do professor: nome, celular e nacionalidade."),
+           ("2","Entre na sua turma","O aluno entra automaticamente na turma do seu professor."),
+           ("3","Aprenda e acompanhe","Aulas, lições, tarefas e acompanhamento das notas.")],
+  "door_student":"Portal do aluno","door_teacher":"Portal do professor","door_admin":"Portal do administrador",
+  "door_student_d":"Acesso do aluno a turmas, tarefas, testes e aulas.",
+  "door_teacher_d":"Gerenciar turmas, tarefas, testes, aulas ao vivo e notas.",
+  "door_admin_d":"Gerenciar professores e turmas e supervisionar a plataforma.",
+  "footer":"Plataforma de Aprendizagem e Da'wah",
+  "role_login":"Entrar como","new_student":"Novo aluno? Registre-se pelo link do seu professor"},
+}
+
+def site():
+    return SITE[st.session_state.get("lang", "ar")]
+
+def inject_css():
+    rtl = st.session_state.get("lang", "ar") == "ar"
+    st.markdown(f"""<style>
+    [data-testid="stSidebar"] {{display:none}}
+    [data-testid="collapsedControl"] {{display:none}}
+    .block-container {{padding-top:1rem; max-width:1200px; direction:{'rtl' if rtl else 'ltr'}}}
+    .topbar {{background:linear-gradient(90deg,#0b5d4e,#0e7a63); color:#fff; border-radius:14px;
+      padding:14px 20px; margin-bottom:10px; display:flex; align-items:center; gap:14px; flex-wrap:wrap}}
+    .topbar .logo {{font-size:2.2rem; line-height:1}}
+    .topbar .ptitle {{font-size:1.45rem; font-weight:800}}
+    .topbar .psub {{font-size:.85rem; opacity:.92}}
+    .hero {{background:linear-gradient(135deg,#0b5d4e,#12836a 55%,#c9a227); color:#fff;
+      border-radius:20px; padding:44px 30px; text-align:center; margin:14px 0 22px}}
+    .hero h1 {{font-size:2.3rem; margin:0 0 12px; color:#fff}}
+    .hero p {{font-size:1.12rem; opacity:.96; max-width:820px; margin:0 auto}}
+    .card {{background:#f4faf7; border:1px solid #d7e9e1; border-top:5px solid #0e7a63;
+      border-radius:16px; padding:22px; height:100%; text-align:center}}
+    .card .ic {{font-size:2.1rem}} .card h3 {{color:#0b5d4e; margin:8px 0}}
+    .door {{background:#fff; border:2px solid #0e7a63; border-radius:18px; padding:26px 18px;
+      text-align:center; height:100%}}
+    .door .ic {{font-size:2.8rem}} .door h3 {{color:#0b5d4e}}
+    .stepnum {{display:inline-block; background:#c9a227; color:#fff; width:44px; height:44px;
+      border-radius:50%; font-size:1.3rem; font-weight:800; line-height:44px}}
+    .section-title {{text-align:center; color:#0b5d4e; font-size:1.8rem; font-weight:800; margin:30px 0 16px}}
+    .footer {{background:#0b5d4e; color:#fff; border-radius:14px; padding:20px; text-align:center; margin-top:34px}}
+    div.stButton > button {{border-radius:12px; font-weight:700}}
+    </style>""", unsafe_allow_html=True)
+
+def topbar():
+    x, w = t(), site()
+    st.markdown(f'<div class="topbar"><div class="logo">🎓</div><div>'
+                f'<div class="ptitle">{x["platform"]}</div><div class="psub">{x["assoc"]}</div></div></div>',
+                unsafe_allow_html=True)
+    cols = st.columns([1, 1, 1, 1, 1.4, 1.2])
+    if cols[0].button("🏠 " + x["home"], use_container_width=True, key="nav_home"):
+        go("dashboard" if st.session_state.user else "home")
+    if cols[1].button(w["about"], use_container_width=True, key="nav_about"):
+        go("home", section="about")
+    if cols[2].button(w["features_t"], use_container_width=True, key="nav_features"):
+        go("home", section="features")
+    if cols[3].button(w["how"], use_container_width=True, key="nav_how"):
+        go("home", section="how")
+    lang = cols[4].selectbox("🌐", list(LANGS), index=list(LANGS).index(st.session_state.lang),
+                             format_func=lambda k: LANGS[k]["name"], key="lang_select",
+                             label_visibility="collapsed")
+    if lang != st.session_state.lang:
+        st.session_state.lang = lang; st.rerun()
+    if st.session_state.user:
+        if cols[5].button("🚪 " + x["logout"], use_container_width=True, key="nav_logout"):
+            st.session_state.user = None; go("home")
+    else:
+        if cols[5].button("🔐 " + x["login"], use_container_width=True, type="primary", key="nav_login"):
+            go("login")
+
+def footer():
+    st.markdown(f'<div class="footer">🎓 {site()["footer"]}</div>', unsafe_allow_html=True)
+
+
 # ---------------------------------------------------------------- الواجهة
 def t():
     return LANGS[st.session_state.get("lang", "ar")]
@@ -312,16 +462,53 @@ def back_button(target="home"):
         go(target)
 
 def landing():
-    x = t()
-    st.title("🎓 " + x["platform"])
-    st.subheader(x["assoc"])
-    st.write(x["features"])
-    st.write("👨‍💼 " + x["admin"] + "  •  👩‍🏫 " + x["teacher"] + "  •  🧑‍🎓 " + x["student"])
-    c1, c2 = st.columns(2)
-    if c1.button("🔐 " + x["login"], use_container_width=True, type="primary"):
+    x, w = t(), site()
+    st.markdown(f'<div class="hero"><h1>{w["hero"]}</h1><p>{w["hero_sub"]}</p></div>',
+                unsafe_allow_html=True)
+    c1, c2, c3 = st.columns([1, 1, 1])
+    if c1.button("🚀 " + w["start"], use_container_width=True, type="primary", key="hero_start"):
         go("login")
-    if c2.button("📝 " + x["register"], use_container_width=True):
+    if c2.button("📝 " + x["register"], use_container_width=True, key="hero_register"):
         go("register")
+    if c3.button("🔐 " + x["login"], use_container_width=True, key="hero_login"):
+        go("login")
+    # عن الجمعيتين
+    st.markdown(f'<div class="section-title">{w["about"]}</div>', unsafe_allow_html=True)
+    a1, a2 = st.columns(2)
+    a1.markdown(f'<div class="card"><div class="ic">💻</div><h3>{w["assoc1"]}</h3><p>{w["assoc1_d"]}</p></div>',
+                unsafe_allow_html=True)
+    a2.markdown(f'<div class="card"><div class="ic">🌍</div><h3>{w["assoc2"]}</h3><p>{w["assoc2_d"]}</p></div>',
+                unsafe_allow_html=True)
+    # المميزات
+    st.markdown(f'<div class="section-title">{w["features_t"]}</div>', unsafe_allow_html=True)
+    for row in (w["feats"][:3], w["feats"][3:]):
+        cols = st.columns(3)
+        for col, (icon, title, desc) in zip(cols, row):
+            col.markdown(f'<div class="card"><div class="ic">{icon}</div><h3>{title}</h3><p>{desc}</p></div>',
+                         unsafe_allow_html=True)
+        st.write("")
+    # كيف تبدأ
+    st.markdown(f'<div class="section-title">{w["how"]}</div>', unsafe_allow_html=True)
+    cols = st.columns(3)
+    for col, (num, title, desc) in zip(cols, w["steps"]):
+        col.markdown(f'<div class="card"><span class="stepnum">{num}</span><h3>{title}</h3><p>{desc}</p></div>',
+                     unsafe_allow_html=True)
+    # بوابات الدخول
+    st.markdown(f'<div class="section-title">{w["doors"]}</div>', unsafe_allow_html=True)
+    doors = [("🧑‍🎓", w["door_student"], w["door_student_d"], "student"),
+             ("👩‍🏫", w["door_teacher"], w["door_teacher_d"], "teacher"),
+             ("👨‍💼", w["door_admin"], w["door_admin_d"], "admin")]
+    cols = st.columns(3)
+    for col, (icon, title, desc, role) in zip(cols, doors):
+        with col:
+            st.markdown(f'<div class="door"><div class="ic">{icon}</div><h3>{title}</h3><p>{desc}</p></div>',
+                        unsafe_allow_html=True)
+            if st.button("🔐 " + x["login"], use_container_width=True, type="primary", key=f"door_{role}"):
+                go("login", login_role=role)
+    st.write("")
+    if st.button("📝 " + w["new_student"], use_container_width=True, key="landing_register"):
+        go("register")
+    # نشاط تفاعلي تجريبي
     st.divider()
     st.subheader("🔬 " + x["interactive"])
     st.write("ما أكبر كوكب في النظام الشمسي؟" if st.session_state.lang == "ar"
@@ -332,7 +519,9 @@ def landing():
 
 def login_view():
     x = t(); back_button("home")
-    st.header("🔐 " + x["login"])
+    role = st.session_state.get("login_role")
+    title = site()["role_login"] + " " + x[role] if role in ("student", "teacher", "admin") else x["login"]
+    st.header("🔐 " + title)
     with st.form("login_form"):
         login = st.text_input(x["username"])
         password = st.text_input(x["password"], type="password")
@@ -342,6 +531,8 @@ def login_view():
                 st.session_state.user = user
                 go("dashboard")
             st.error("بيانات الدخول غير صحيحة")
+    if st.button("📝 " + site()["new_student"], key="login_register"):
+        go("register")
 
 def register_view():
     x = t(); back_button("home")
@@ -549,18 +740,8 @@ def main():
         st.stop()
     if not IS_POSTGRES:
         st.warning("وضع التجربة المحلية (SQLite) — للنشر الدائم ضع DATABASE_URL الخاص بـ Supabase في Secrets.")
-    with st.sidebar:
-        st.title("🎓 " + t()["platform"])
-        lang = st.selectbox("🌐", list(LANGS), index=list(LANGS).index(st.session_state.lang),
-                            format_func=lambda k: LANGS[k]["name"])
-        if lang != st.session_state.lang:
-            st.session_state.lang = lang; st.rerun()
-        if st.button("🏠 " + t()["home"], use_container_width=True):
-            go("dashboard" if st.session_state.user else "home")
-        if st.session_state.user:
-            st.write(f"{st.session_state.user['name']} ({t()[st.session_state.user['role']]})")
-            if st.button("🚪 " + t()["logout"], use_container_width=True):
-                st.session_state.user = None; go("home")
+    inject_css()
+    topbar()
     view = st.session_state.view
     if st.session_state.user and view in ("home", "login", "register"):
         view = "dashboard"
@@ -568,6 +749,7 @@ def main():
         view = "login"
     {"home": landing, "login": login_view, "register": register_view,
      "dashboard": dashboard, "class": class_view}.get(view, landing)()
+    footer()
 
 if __name__ == "__main__":
     main()
