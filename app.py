@@ -34,7 +34,7 @@ LANGS = {
            "title": "العنوان", "desc": "الوصف / السؤال", "due": "موعد التسليم",
            "submit": "تسليم", "answer": "إجابتك", "score": "الدرجة", "students": "الطلاب",
            "grades": "الدرجات والتسليمات", "welcome": "أهلًا بك", "settings": "الإعدادات",
-           "features": "حسابات مدير ومعلم وطالب، فصول، واجبات، اختبارات مصححة تلقائيًا، حصص زوم، دروس فيديو وأنشطة تفاعلية."},
+           "report":"تقرير الطالب","teacher_report":"تقرير المعلمين","done":"المنجز","total":"الإجمالي","avg_score":"متوسط الدرجات","lessons":"الدروس والمحتوى","attendance":"الحضور", "report":"Student report","teacher_report":"Teacher report","done":"Completed","total":"Total","avg_score":"Average score","lessons":"Lessons & content","attendance":"Attendance", "report":"Rapport de l'étudiant","teacher_report":"Rapport des enseignants","done":"Terminé","total":"Total","avg_score":"Note moyenne","lessons":"Leçons et contenu","attendance":"Présence", "report":"Relatório do aluno","teacher_report":"Relatório dos professores","done":"Concluído","total":"Total","avg_score":"Nota média","lessons":"Aulas e conteúdo","attendance":"Presença", "features": "حسابات مدير ومعلم وطالب، فصول، واجبات، اختبارات مصححة تلقائيًا، حصص زوم، دروس فيديو وأنشطة تفاعلية."},
     "en": {"name": "English", "platform": "Learning & Da'wah Platform",
            "assoc": "E-Learning Association & Da'wah and Education for African Languages Association",
            "login": "Log in", "logout": "Log out", "back": "Back", "home": "Home",
@@ -106,11 +106,29 @@ def _connect():
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
+_POOL=None
+def _pool():
+    global _POOL
+    if _POOL is None and IS_POSTGRES:
+        try:
+            from psycopg_pool import ConnectionPool
+            from psycopg.rows import dict_row
+            _POOL=ConnectionPool(DATABASE_URL, min_size=1, max_size=10, timeout=10,
+                                 kwargs={"row_factory":dict_row,"autocommit":True,"connect_timeout":10})
+        except Exception:
+            _POOL=False
+    return _POOL or None
+
+def _clear_cache():
+    try: cached_query.clear()
+    except Exception: pass
+
 def query(sql, params=(), fetch="all"):
     """SQL بعلامات ? — تُحوَّل إلى %s في PostgreSQL. fetch: all|one|none|id"""
     if IS_POSTGRES:
         sql = sql.replace("?", "%s")
-    conn = _connect()
+    pool=_pool()
+    conn = pool.getconn() if pool else _connect()
     try:
         cur = conn.cursor()
         cur.execute(sql, params)
@@ -126,9 +144,19 @@ def query(sql, params=(), fetch="all"):
             result = None
         if not IS_POSTGRES:
             conn.commit()
+        if fetch=="none" or sql.lstrip().upper().startswith(("INSERT","UPDATE","DELETE")):
+            _clear_cache()
         return result
     finally:
-        conn.close()
+        if pool: pool.putconn(conn)
+        else: conn.close()
+
+def _cached_query_impl(sql, params=()):
+    return query(sql, tuple(params), fetch="all")
+try:
+    cached_query = st.cache_data(ttl=30, show_spinner=False)(_cached_query_impl)
+except Exception:
+    cached_query = _cached_query_impl
 
 POSTGRES_DDL = [
     """CREATE TABLE IF NOT EXISTS users(
@@ -169,6 +197,11 @@ POSTGRES_DDL = [
     "CREATE INDEX IF NOT EXISTS idx_items_class ON items(class_id, kind)",
     "CREATE INDEX IF NOT EXISTS idx_submissions_item ON submissions(item_id)",
     "CREATE INDEX IF NOT EXISTS idx_enrollments_class ON enrollments(class_id)",
+    "CREATE INDEX IF NOT EXISTS idx_enrollments_student ON enrollments(student_id)",
+    "CREATE INDEX IF NOT EXISTS idx_submissions_student ON submissions(student_id)",
+    "CREATE INDEX IF NOT EXISTS idx_attendance_student ON attendance(student_id)",
+    "CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)",
+    "CREATE INDEX IF NOT EXISTS idx_items_created ON items(class_id, created_at DESC)",
 ]
 SQLITE_DDL = [s.replace("bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY", "INTEGER PRIMARY KEY")
                 .replace("bigint", "INTEGER").replace("timestamptz", "TEXT")
@@ -187,7 +220,10 @@ def pw_check(password, stored):
     except Exception:
         return False
 
+_INIT_DONE=False
 def init_db():
+    global _INIT_DONE
+    if _INIT_DONE: return
     for stmt in (POSTGRES_DDL if IS_POSTGRES else SQLITE_DDL):
         query(stmt, fetch="none")
     if IS_POSTGRES:
@@ -199,6 +235,7 @@ def init_db():
         password = _secret("ADMIN_PASSWORD", "admin123") or "admin123"
         query("INSERT INTO users(role,name,login,password_hash) VALUES('admin','المدير',?,?)",
               (username, pw_hash(password)), fetch="none")
+    _INIT_DONE=True
 
 # ---------------------------------------------------------------- منطق المنصة
 def authenticate(login, password):
@@ -288,15 +325,58 @@ def mark_attendance(item_id, student_id):
         query("INSERT OR IGNORE INTO attendance(item_id,student_id) VALUES(?,?)",
               (item_id, student_id), fetch="none")
 
-def visible_classes(user):
+def visible_classes(user, limit=100):
     if user["role"] == "admin":
-        return query("SELECT c.*, u.name AS teacher_name FROM classes c JOIN users u ON u.id=c.teacher_id ORDER BY c.id DESC")
+        return cached_query("SELECT c.*, u.name AS teacher_name FROM classes c JOIN users u ON u.id=c.teacher_id ORDER BY c.id DESC LIMIT ?", (limit,))
     if user["role"] == "teacher":
-        return query("SELECT c.*, u.name AS teacher_name FROM classes c JOIN users u ON u.id=c.teacher_id "
-                     "WHERE c.teacher_id=? ORDER BY c.id DESC", (user["id"],))
-    return query("SELECT c.*, u.name AS teacher_name FROM classes c JOIN users u ON u.id=c.teacher_id "
-                 "JOIN enrollments e ON e.class_id=c.id WHERE e.student_id=? ORDER BY c.id DESC", (user["id"],))
+        return cached_query("SELECT c.*, u.name AS teacher_name FROM classes c JOIN users u ON u.id=c.teacher_id "
+                     "WHERE c.teacher_id=? ORDER BY c.id DESC LIMIT ?", (user["id"], limit))
+    return cached_query("SELECT c.*, u.name AS teacher_name FROM classes c JOIN users u ON u.id=c.teacher_id "
+                 "JOIN enrollments e ON e.class_id=c.id WHERE e.student_id=? ORDER BY c.id DESC LIMIT ?", (user["id"], limit))
 
+
+
+def _score_pct(score):
+    try:
+        txt=str(score or "").strip()
+        if "/" in txt:
+            a,b=txt.split("/",1); return round(100*float(a)/float(b),1) if float(b) else None
+        return float(txt) if txt else None
+    except Exception:
+        return None
+
+def student_report(student_id):
+    rows=cached_query(
+      "SELECT i.kind, COUNT(DISTINCT i.id) AS total, COUNT(DISTINCT s.item_id) AS done "
+      "FROM items i JOIN enrollments e ON e.class_id=i.class_id AND e.student_id=? "
+      "LEFT JOIN submissions s ON s.item_id=i.id AND s.student_id=? GROUP BY i.kind",
+      (student_id, student_id))
+    by_kind={r["kind"]:{"total":int(r["total"] or 0),"done":int(r["done"] or 0)} for r in rows}
+    subs=cached_query("SELECT i.title,i.kind,s.score,s.created_at FROM submissions s JOIN items i ON i.id=s.item_id "
+                      "WHERE s.student_id=? ORDER BY s.id DESC LIMIT 100",(student_id,))
+    pcts=[p for p in (_score_pct(r.get("score")) for r in subs) if p is not None]
+    att=cached_query("SELECT COUNT(*) AS n FROM attendance WHERE student_id=?",(student_id,))
+    return {"by_kind":by_kind,
+            "assignments_total":by_kind.get("assignment",{}).get("total",0),
+            "assignments_done":by_kind.get("assignment",{}).get("done",0),
+            "quizzes_total":by_kind.get("quiz",{}).get("total",0),
+            "quizzes_done":by_kind.get("quiz",{}).get("done",0),
+            "avg_score":round(sum(pcts)/len(pcts),1) if pcts else None,
+            "attendance":int(att[0]["n"]) if att else 0,
+            "recent":[{"title":r["title"],"kind":r["kind"],"score":r.get("score"),"pct":_score_pct(r.get("score"))} for r in subs]}
+
+def teacher_report(limit=100):
+    rows=cached_query(
+      "SELECT u.id,u.name,u.subject, COUNT(DISTINCT c.id) AS classes, "
+      "COUNT(DISTINCT e.student_id) AS students, COUNT(DISTINCT i.id) AS lessons, "
+      "COUNT(DISTINCT CASE WHEN i.kind IN ('video','live') THEN i.id END) AS video_live, "
+      "COUNT(DISTINCT s.id) AS submissions FROM users u "
+      "LEFT JOIN classes c ON c.teacher_id=u.id LEFT JOIN enrollments e ON e.class_id=c.id "
+      "LEFT JOIN items i ON i.class_id=c.id LEFT JOIN submissions s ON s.item_id=i.id "
+      "WHERE u.role='teacher' GROUP BY u.id,u.name,u.subject ORDER BY lessons DESC, students DESC LIMIT ?",(limit,))
+    return [{**r,"classes":int(r["classes"] or 0),"students":int(r["students"] or 0),
+             "lessons":int(r["lessons"] or 0),"video_live":int(r["video_live"] or 0),
+             "submissions":int(r["submissions"] or 0)} for r in rows]
 
 # ---------------------------------------------------------------- محتوى الموقع
 SITE = {
@@ -558,6 +638,34 @@ def register_view():
                 except ValueError as e:
                     st.error(str(e))
 
+
+def show_student_report(student_id):
+    x=t(); r=student_report(student_id)
+    st.subheader("📊 "+x["report"])
+    c=st.columns(4)
+    c[0].metric(x["assignments"], f"{r['assignments_done']}/{r['assignments_total']}")
+    c[1].metric(x["quizzes"], f"{r['quizzes_done']}/{r['quizzes_total']}")
+    c[2].metric(x["avg_score"], f"{r['avg_score']}%" if r["avg_score"] is not None else "—")
+    c[3].metric(x["attendance"], r["attendance"])
+    chart={x[KIND_LABELS[k]]:[v["done"],v["total"]] for k,v in r["by_kind"].items() if k in KIND_LABELS}
+    if chart:
+        st.bar_chart(chart)
+    pcts=[x_["pct"] for x_ in reversed(r["recent"]) if x_["pct"] is not None]
+    if pcts:
+        st.line_chart({x["score"]:pcts})
+    for row in r["recent"][:20]:
+        st.write(f"- {row['title']} — {x['score']}: {row['score'] or '—'}")
+
+def show_teacher_report():
+    x=t(); rows=teacher_report()
+    st.subheader("📊 "+x["teacher_report"])
+    if not rows:
+        st.info("—"); return
+    st.bar_chart({r["name"]:[r["lessons"],r["students"],r["classes"]] for r in rows})
+    for r in rows:
+        st.write(f"**{r['name']}** — {x['classes']}: {r['classes']} | {x['students']}: {r['students']} | "
+                 f"{x['lessons']}: {r['lessons']} | 🎥 {r['video_live']} | {x['grades']}: {r['submissions']}")
+
 def dashboard():
     x, user = t(), st.session_state.user
     st.header(f"{x['welcome']}، {user['name']} ({x[user['role']]})")
@@ -570,9 +678,13 @@ def dashboard():
         c1.write(f"**{cls['name']}** — {x['with_teacher']}: {cls['teacher_name']}")
         if c2.button(x["classes"], key=f"open_class_{cls['id']}"):
             go("class", class_id=cls["id"])
+    if user["role"] == "student":
+        st.divider(); show_student_report(user["id"])
+    if user["role"] == "admin":
+        st.divider(); show_teacher_report()
     if user["role"] in ("admin", "teacher"):
         st.divider(); st.subheader("➕ " + x["create_class"])
-        teachers = query("SELECT id,name FROM users WHERE role='teacher' ORDER BY name")
+        teachers = cached_query("SELECT id,name FROM users WHERE role='teacher' ORDER BY name LIMIT 200")
         with st.form("create_class_form"):
             name = st.text_input(x["class_name"])
             assoc = st.selectbox(x["association"], [x["both"], "جمعية التعلم الإلكتروني",
@@ -608,7 +720,7 @@ def dashboard():
                 except Exception as e:
                     st.error(str(e))
         st.subheader(x["teachers"])
-        for row in query("SELECT name,mobile,subject,association FROM users WHERE role='teacher' ORDER BY name"):
+        for row in cached_query("SELECT name,mobile,subject,association FROM users WHERE role='teacher' ORDER BY name LIMIT 200"):
             st.write(f"- {row['name']} — {row['subject'] or ''} — {row['association'] or ''}")
     st.divider(); st.subheader("⚙️ " + x["settings"])
     with st.form("change_pass_form"):
@@ -636,15 +748,15 @@ def class_view():
         st.info(f"{x['invite']}: أضف في نهاية رابط المنصة `?invite={cls['invite_code']}` "
                 f"وأرسله لطلابك. يسجل الطالب بالاسم ورقم الجوال والجنسية فقط وينضم تلقائيًا.")
         st.code(f"?invite={cls['invite_code']}")
-        students = query("SELECT u.name,u.mobile,u.nationality FROM enrollments e JOIN users u ON u.id=e.student_id "
-                         "WHERE e.class_id=? ORDER BY u.name", (cls["id"],))
+        students = cached_query("SELECT u.id,u.name,u.mobile,u.nationality FROM enrollments e JOIN users u ON u.id=e.student_id "
+                         "WHERE e.class_id=? ORDER BY u.name LIMIT 300", (cls["id"],))
         with st.expander(f"🧑‍🎓 {x['students']} ({len(students)})"):
             for s in students:
                 st.write(f"- {s['name']} — {s['nationality'] or ''}")
     tabs = st.tabs([x[KIND_LABELS[k]] for k in KIND_LABELS])
     for tab, kind in zip(tabs, KIND_LABELS):
         with tab:
-            items = query("SELECT * FROM items WHERE class_id=? AND kind=? ORDER BY id DESC", (cls["id"], kind))
+            items = cached_query("SELECT * FROM items WHERE class_id=? AND kind=? ORDER BY id DESC LIMIT 50", (cls["id"], kind))
             if not items:
                 st.info("لا يوجد شيء بعد")
             for item in items:
@@ -670,10 +782,15 @@ def class_view():
                             except ValueError as e:
                                 st.error(str(e))
     if user["role"] in ("admin", "teacher"):
-        st.divider(); st.subheader("📊 " + x["grades"])
-        rows = query("SELECT s.*, i.title, u.name AS student_name FROM submissions s "
+        st.divider()
+        studs=cached_query("SELECT u.id,u.name FROM enrollments e JOIN users u ON u.id=e.student_id WHERE e.class_id=? ORDER BY u.name LIMIT 300",(cls["id"],))
+        if studs:
+            picked=st.selectbox(x["report"], studs, format_func=lambda r:r["name"], key=f"rep_student_{cls['id']}")
+            show_student_report(picked["id"])
+        st.subheader("📊 " + x["grades"])
+        rows = cached_query("SELECT s.*, i.title, u.name AS student_name FROM submissions s "
                      "JOIN items i ON i.id=s.item_id JOIN users u ON u.id=s.student_id "
-                     "WHERE i.class_id=? ORDER BY s.id DESC", (cls["id"],))
+                     "WHERE i.class_id=? ORDER BY s.id DESC LIMIT 100", (cls["id"],))
         if not rows:
             st.info("لا توجد تسليمات بعد")
         for r in rows:
